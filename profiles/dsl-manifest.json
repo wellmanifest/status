@@ -1,5 +1,5 @@
 {
-  "$schema": "https://wellmanifest.dev/schemas/dsl-manifest/v1",
+  "$schema": "https://wellmanifest.com/schemas/dsl-manifest/v1",
   "schema": "wellmanifest.dsl/manifest/v1",
   "id": "wellmanifest.status",
   "name": "Wellmanifest status-cycle transitions",
@@ -169,11 +169,11 @@
         "standard": "wellmanifest.dsl",
         "version": "0.1.0-dev",
         "repository": "https://github.com/wellmanifest/dsl",
-        "revision": "2675a6eb1ee399ec17142e5c2c549918588ce898",
+        "revision": "c9b44856168e80a0738342d0551c0f2ff64012c2",
         "contracts": [
           {
-            "ref": "https://wellmanifest.dev/schemas/dsl-manifest/v1",
-            "digest": "sha256:34d356b76bbd483372df84bb986e15bb84e9c1f8b11b7dc9e3a6c7276c85ed13"
+            "ref": "https://wellmanifest.com/schemas/dsl-manifest/v1",
+            "digest": "sha256:e64b59c27c6ae20b7a889b03a33eddaab80c29d93492ac838bd6e06e6a74cf15"
           }
         ]
       },
