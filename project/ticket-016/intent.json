@@ -1,0 +1,82 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-016",
+  "summary": "Add read-only DockURI manifest and live conformance tests",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-016/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "standard/dockuri.json",
+    "standard/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3790bff592abb6faf2c16f6138e7798d329f9b9f",
+    "targetBranch": "main",
+    "outcome": "Add a closed, read-only standard/dockuri.json catalog (3 collision-free pure/read operations) and live-invocation conformance tests in standard/test_dockuri_manifest.py.",
+    "nonGoals": [
+      "No execution authority grant, network access, or modifications to existing status validators or schemas."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add standard/dockuri.json with prefixed status_* IDs and standard/test_dockuri_manifest.py verifying closure, secret hygiene, signature parity, and 3/3 live invocations.",
+      "components": [
+        {
+          "name": "dockuri-manifest",
+          "paths": [
+            "standard/dockuri.json",
+            "standard/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add standard/dockuri.json catalog (catalog_only_no_execution_grant, grants_execution_authority: false) and standard/test_dockuri_manifest.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 standard/status_check.py --self-test"
+        ],
+        "evidence": "standard/dockuri.json"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m unittest discover -s standard -p test_*.py"
+        ],
+        "evidence": "standard/test_dockuri_manifest.py"
+      }
+    ]
+  }
+}
