@@ -40,7 +40,16 @@
         }
       },
       "outputSchema": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["valid", "system_status"],
+        "properties": {
+          "valid": {"type": "boolean", "const": true},
+          "system_status": {
+            "type": "string",
+            "enum": ["ddos_mitigation", "degraded", "maintenance", "major_outage", "operational"]
+          }
+        }
       }
     },
     {
@@ -60,7 +69,8 @@
         }
       },
       "outputSchema": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": {"type": "string"}
       }
     }
   ]
