@@ -1,0 +1,67 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "wellmanifest-status",
+  "repository": "https://github.com/wellmanifest/status",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "status_self_test",
+      "name": "status_self_test",
+      "uri": "proc://wellmanifest-status/conformance/self-test/v1",
+      "desc": "Run all read-only status conformance and transition self-test checks.",
+      "effects": ["read"],
+      "runtimeRef": "standard/status_check.py:self_test",
+      "tags": ["status", "conformance"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "null"
+      }
+    },
+    {
+      "id": "status_validate_json",
+      "name": "status_validate_json",
+      "uri": "proc://wellmanifest-status/validate/status-json/v1",
+      "desc": "Validate a status.json document fail-closed against wellmanifest.status/v1.",
+      "effects": ["pure"],
+      "runtimeRef": "standard/status_check.py:validate_status_json",
+      "tags": ["status", "json", "validate"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data"],
+        "properties": {
+          "data": {"type": "object"}
+        }
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "status_validate_stream",
+      "name": "status_validate_stream",
+      "uri": "proc://wellmanifest-status/validate/stream/v1",
+      "desc": "Validate a status transition JSONL stream file read-only.",
+      "effects": ["read"],
+      "runtimeRef": "standard/status_check.py:validate_stream",
+      "tags": ["status", "stream", "validate"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {"type": "string"}
+        }
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}
