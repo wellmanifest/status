@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-019",
+  "summary": "emit unconditional HSTS header in public status portal scaffold",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-019/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "standard/public_portal_scaffold.py",
+    "standard/test_public_portal_scaffold.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "9dd98b615dac1b81fef77301b50af1df2b1c84a0",
+    "targetBranch": "main",
+    "outcome": "Emit unconditional Strict-Transport-Security: max-age=31536000 in .htaccess, index.php, and health.php so TLS-terminated Plesk responses always include HSTS (resolving the semcod/pentests PT-001 WARN on /health.php).",
+    "nonGoals": [
+      "Do not alter release_files set or status JSON schema.",
+      "Do not modify targets validation or Anonflow payload schema."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Drop expr=%{HTTPS} == 'on' from .htaccess and emit Strict-Transport-Security directly in both PHP entrypoints because Plesk terminates TLS in nginx before forwarding to Apache/PHP-FPM.",
+      "components": [
+        {
+          "name": "public-portal-scaffold",
+          "paths": [
+            "standard/public_portal_scaffold.py",
+            "standard/test_public_portal_scaffold.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "20 tests pass asserting HSTS in .htaccess, index.php, and health.php, and governance check passes."
+      }
+    ]
+  }
+}
