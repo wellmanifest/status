@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-021",
+  "summary": "document watch-health cli, unconditional hsts, and anonflow timer pattern",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-021/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/PUBLIC_STATUS_PORTAL.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "32d602f01b42526acb800ac7bda37baf225d7d39",
+    "targetBranch": "main",
+    "outcome": "Document unconditional HSTS across .htaccess/index.php/health.php, status.anonflow.com, the --watch-health CLI usage, and the deduplicated systemd user timer + anonflow wiring inside docs/PUBLIC_STATUS_PORTAL.md.",
+    "nonGoals": [
+      "Do not modify code, schemas, or generated portal files."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Documentation-only update synchronizing docs/PUBLIC_STATUS_PORTAL.md with PR #17 and PR #18.",
+      "components": [
+        {
+          "name": "public-portal-docs",
+          "paths": [
+            "docs/PUBLIC_STATUS_PORTAL.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "23 tests pass and governance check passes with 0 errors and 0 warnings."
+      }
+    ]
+  }
+}

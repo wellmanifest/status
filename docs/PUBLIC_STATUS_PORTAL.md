@@ -1,6 +1,6 @@
 # Public Status Portal Framework (`wellmanifest.status/public-portal/v1`)
 
-Normative companion profile to [`wellmanifest/status`](../README.md) (`wellmanifest.status/v1`) and [`STATUS_53_WEEK_CALENDAR_AND_DDOS.md`](STATUS_53_WEEK_CALENDAR_AND_DDOS.md), generalizing the production `https://status.subactor.com/` reference (`subactor.public-project-status/v2`) into a reusable, zero-dependency, SSRF-safe public status portal generator for any domain (e.g., `status.personauth.com`, `status.onitok.com`, `status.onitok.net`).
+Normative companion profile to [`wellmanifest/status`](../README.md) (`wellmanifest.status/v1`) and [`STATUS_53_WEEK_CALENDAR_AND_DDOS.md`](STATUS_53_WEEK_CALENDAR_AND_DDOS.md), generalizing the production `https://status.subactor.com/` reference (`subactor.public-project-status/v2`) into a reusable, zero-dependency, SSRF-safe public status portal generator for any domain (e.g., `status.personauth.com`, `status.onitok.com`, `status.onitok.net`, `status.anonflow.com`).
 
 ## 1. Core Security & Verification Invariants
 
@@ -13,7 +13,8 @@ Normative companion profile to [`wellmanifest/status`](../README.md) (`wellmanif
    - `/health.php` computes a deterministic SHA-256 `release_fingerprint` across the five deployed files (`.htaccess`, `app.js`, `health.php`, `index.php`, `style.css`) matching `release-manifest.json`.
    - Dynamic JSON targets may declare `verification: {"mode": "json_subset", "expected": {...}}`; targets without verification evidence remain `publication_state: "unknown"`.
 3. **Hardened Browser Headers (`STATUS-PUB-003`)**:
-   - HTML (`index.php`) emits `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `X-Frame-Options: DENY`, `Strict-Transport-Security: max-age=31536000` (via `.htaccess` over HTTPS), and strict CSP: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
+   - HTML (`index.php`) emits `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `X-Frame-Options: DENY`, and strict CSP: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
+   - `Strict-Transport-Security: max-age=31536000` is emitted unconditionally in `.htaccess`, `index.php`, and `health.php` so TLS-terminating reverse proxies (such as Plesk nginx forwarding to Apache/PHP-FPM) always return HSTS on both HTML and JSON endpoints.
    - Zero inline scripts or styles; JSON (`/health.php`, `/status.json`) emits `Cache-Control: no-store, max-age=0`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow`, and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
    - Zero credentials, internal hostnames, private topologies, or stack traces may ever be returned.
 4. **Instant Incident Escalation via `anonflow-com` (`STATUS-PUB-004`)**:
@@ -36,7 +37,22 @@ python3 standard/public_portal_scaffold.py \
   --config app/status/targets.json \
   --out app/status \
   --check
+
+# Probe one or more live public status.*/health.php endpoints and emit a
+# secret-free anonflow.interaction/v2 alert payload (mode 0600) on degradation.
+# Exit codes: 0 = all healthy, 2 = incident detected.
+python3 standard/public_portal_scaffold.py \
+  --watch-health \
+    https://status.personauth.com/health.php \
+    https://status.onitok.com/health.php \
+    https://status.onitok.net/health.php \
+    https://status.anonflow.com/health.php \
+  --recipient local.operator \
+  --timeout 10 \
+  --alert-out .subactor/recovery/watch/latest-alert.json
 ```
+
+For continuous monitoring on an operator host, wire `--watch-health` into a low-priority `systemd --user` timer (`Slice=background-agents.slice`, `Nice=15`, `IOSchedulingClass=idle`, `UMask=0077`, `NoNewPrivileges=true`) that stores snapshots, dedup state (`report_sha256`), and the local `anonflow.sqlite3` database strictly inside the repo-local `.subactor/recovery/watch/` directory (`0700`/`0600`). On exit code `2`, invoke `anonflow create --input latest-alert.json` only when `report_sha256` changes so alerts are deduplicated and non-authoritative (`authority: false`).
 
 ## 3. Automated Leak & Incident Response Matrix
 
