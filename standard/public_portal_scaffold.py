@@ -20,8 +20,10 @@ import json
 from pathlib import Path
 import re
 import sys
-from typing import Any
+from typing import Any, Callable
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 import uuid
 
 PORTAL_SCHEMA = "wellmanifest.status/public-portal/v1"
@@ -859,12 +861,184 @@ def write_portal(config_path: Path, out_dir: Path, *, check_only: bool = False) 
     return fingerprint
 
 
+def _default_https_fetcher(url: str, timeout: float) -> tuple[int, bytes]:
+    req = Request(url, method="GET", headers={"Accept": "application/json", "User-Agent": "wellmanifest-status-watch/1"})
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            return int(resp.status), resp.read(1024 * 1024)
+    except HTTPError as exc:
+        body = exc.read(65536) if exc.fp is not None else b""
+        return int(exc.code), body
+
+
+def probe_status_portal_health(
+    url: str,
+    *,
+    timeout: float = 10.0,
+    fetcher: Callable[[str, float], tuple[int, bytes]] | None = None,
+) -> dict[str, Any]:
+    validated = _validate_public_https_url(url, field_name="watch_health.url")
+    domain = (urlsplit(validated).hostname or "").lower().rstrip(".")
+    fetch = fetcher or _default_https_fetcher
+    try:
+        http_status, raw = fetch(validated, timeout)
+    except (URLError, TimeoutError, OSError) as exc:
+        return {
+            "url": validated,
+            "domain": domain,
+            "ok": False,
+            "http_status": None,
+            "status": "unreachable",
+            "healthy_count": 0,
+            "total_count": 0,
+            "release_fingerprint": None,
+            "degraded_targets": [],
+            "error": str(exc)[:240],
+        }
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return {
+            "url": validated,
+            "domain": domain,
+            "ok": False,
+            "http_status": http_status,
+            "status": "invalid_json",
+            "healthy_count": 0,
+            "total_count": 0,
+            "release_fingerprint": None,
+            "degraded_targets": [],
+            "error": str(exc)[:240],
+        }
+    if not isinstance(payload, dict):
+        return {
+            "url": validated,
+            "domain": domain,
+            "ok": False,
+            "http_status": http_status,
+            "status": "invalid_json",
+            "healthy_count": 0,
+            "total_count": 0,
+            "release_fingerprint": None,
+            "degraded_targets": [],
+            "error": "health payload must be a JSON object",
+        }
+    summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
+    services = payload.get("services") if isinstance(payload.get("services"), list) else []
+    degraded: list[dict[str, Any]] = []
+    for svc in services:
+        if isinstance(svc, dict) and not bool(svc.get("ok")):
+            degraded.append(
+                {
+                    "id": str(svc.get("id") or "unknown"),
+                    "domain": str(svc.get("domain") or domain),
+                    "status": svc.get("status"),
+                    "error": svc.get("error"),
+                }
+            )
+    healthy_count = int(summary.get("healthy") if "healthy" in summary else payload.get("healthy_count", 0))
+    total_count = int(summary.get("total") if "total" in summary else payload.get("total_count", len(services)))
+    status_text = str(payload.get("status") or ("healthy" if payload.get("ok") else "degraded"))
+    is_ok = (
+        http_status == 200
+        and bool(payload.get("ok"))
+        and status_text == "healthy"
+        and len(degraded) == 0
+    )
+    return {
+        "url": validated,
+        "domain": domain,
+        "ok": is_ok,
+        "http_status": http_status,
+        "status": status_text,
+        "healthy_count": healthy_count,
+        "total_count": total_count,
+        "release_fingerprint": payload.get("release_fingerprint"),
+        "degraded_targets": degraded,
+        "error": None if is_ok else (f"HTTP {http_status}" if http_status != 200 else None),
+    }
+
+
+def evaluate_status_portals_for_incidents(
+    urls: list[str],
+    *,
+    recipient: str = "local.operator",
+    timeout: float = 10.0,
+    fetcher: Callable[[str, float], tuple[int, bytes]] | None = None,
+) -> dict[str, Any]:
+    if not urls:
+        raise ValueError("at least one status portal health URL is required")
+    portals = [probe_status_portal_health(url, timeout=timeout, fetcher=fetcher) for url in urls]
+    incidents = [p for p in portals if not p["ok"]]
+    canonical = json.dumps(portals, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    report_sha256 = hashlib.sha256(canonical).hexdigest()
+    anonflow_alert: dict[str, Any] | None = None
+    if incidents:
+        affected: set[str] = set()
+        has_unreachable = False
+        for inc in incidents:
+            affected.add(str(inc["domain"]))
+            if inc["http_status"] != 200:
+                has_unreachable = True
+            for svc in inc["degraded_targets"]:
+                if svc.get("domain"):
+                    affected.add(str(svc["domain"]))
+        severity = "high" if has_unreachable else "medium"
+        summary_lines = ", ".join(
+            f"{inc['domain']} ({inc['status']}, {inc['healthy_count']}/{inc['total_count']})"
+            for inc in incidents
+        )
+        anonflow_alert = build_anonflow_incident_payload(
+            recipient=recipient,
+            title=f"Alert statusu usług ({len(incidents)}/{len(portals)} portali)",
+            message=f"Wykryto degradację monitorowanych portali statusowych: {summary_lines}.",
+            affected_domains=sorted(affected),
+            report_sha256=report_sha256,
+            severity=severity,
+            purpose="tellmesh",
+        )
+    return {
+        "schema": PORTAL_SCHEMA,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "status": "incident" if incidents else "ok",
+        "healthy_portals": len(portals) - len(incidents),
+        "total_portals": len(portals),
+        "report_sha256": report_sha256,
+        "portals": portals,
+        "incidents": incidents,
+        "anonflow_alert": anonflow_alert,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True, help="Path to targets.json")
-    parser.add_argument("--out", type=Path, required=True, help="Output portal directory")
+    parser.add_argument("--config", type=Path, help="Path to targets.json")
+    parser.add_argument("--out", type=Path, help="Output portal directory")
     parser.add_argument("--check", action="store_true", help="Verify rendered output matches config and release_fingerprint")
+    parser.add_argument(
+        "--watch-health",
+        nargs="+",
+        metavar="URL",
+        help="Probe one or more live https://status.*/health.php endpoints and emit anonflow alert payload on incident",
+    )
+    parser.add_argument("--recipient", default="local.operator", help="Anonflow recipient for incident alerts")
+    parser.add_argument("--timeout", type=float, default=10.0, help="HTTPS probe timeout in seconds")
+    parser.add_argument("--alert-out", type=Path, help="Write anonflow_alert JSON (mode 0600) when an incident occurs")
     args = parser.parse_args(argv)
+    if args.watch_health:
+        result = evaluate_status_portals_for_incidents(
+            args.watch_health,
+            recipient=args.recipient,
+            timeout=args.timeout,
+        )
+        if args.alert_out and result["anonflow_alert"] is not None:
+            args.alert_out.parent.mkdir(parents=True, exist_ok=True)
+            args.alert_out.write_text(json.dumps(result["anonflow_alert"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            args.alert_out.chmod(0o600)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 2 if result["status"] == "incident" else 0
+    if args.config is None or args.out is None:
+        parser.error("--config and --out are required unless --watch-health is given")
     fingerprint = write_portal(args.config, args.out, check_only=args.check)
     action = "OK" if args.check else "WROTE"
     print(f"{action} {args.out} release_fingerprint={fingerprint}")

@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-020",
+  "summary": "add live watch-health and anonflow incident alert cli to public portal scaffold",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-020/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "standard/public_portal_scaffold.py",
+    "standard/test_public_portal_scaffold.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "5df96f57f1cf780c6ab548050f8bf4b9d69433f1",
+    "targetBranch": "main",
+    "outcome": "Add a reusable stdlib-only --watch-health CLI mode and helper functions (probe_status_portal_health, evaluate_status_portals_for_incidents) to standard/public_portal_scaffold.py so live status.*/health.php portals can emit secret-free anonflow.interaction/v2 incident alert payloads on degradation.",
+    "nonGoals": [
+      "Do not modify generated portal release_files or alter --config/--out/--check behavior.",
+      "Do not add runtime dependencies or hardcoded local paths."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Reuse _validate_public_https_url and build_anonflow_incident_payload with injectable fetcher for SSRF-safe GET-only HTTPS probing and deterministic incident payload generation.",
+      "components": [
+        {
+          "name": "public-portal-scaffold",
+          "paths": [
+            "standard/public_portal_scaffold.py",
+            "standard/test_public_portal_scaffold.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add probe_status_portal_health(), evaluate_status_portals_for_incidents(), and CLI flags --watch-health, --recipient, --timeout, --alert-out."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "Unit tests verify healthy probe (exit 0, no alert), degraded/unreachable probe (exit 2, secret-free anonflow.interaction/v2 alert), and non-HTTPS rejection; governance check passes."
+      }
+    ]
+  }
+}
