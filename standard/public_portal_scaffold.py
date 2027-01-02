@@ -203,7 +203,7 @@ def _render_htaccess() -> str:
   Header always set Referrer-Policy "no-referrer"
   Header always set X-Frame-Options "DENY"
   Header always set X-Robots-Tag "noindex, nofollow"
-  Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+  Header always set Strict-Transport-Security "max-age=31536000"
   Header always unset X-Powered-By
 </IfModule>
 """
@@ -220,6 +220,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
+header('Strict-Transport-Security: max-age=31536000');
 header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
 header_remove('X-Powered-By');
 
@@ -463,6 +464,7 @@ header('Referrer-Policy: no-referrer');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 header('X-Frame-Options: DENY');
 header('X-Robots-Tag: noindex, nofollow');
+header('Strict-Transport-Security: max-age=31536000');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
 header_remove('X-Powered-By');
 ?><!doctype html>

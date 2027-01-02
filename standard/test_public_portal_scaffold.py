@@ -62,15 +62,18 @@ class PublicPortalScaffoldTests(unittest.TestCase):
         self.assertIn("default-src 'self'", index_html)
         self.assertIn("frame-ancestors 'none'", index_html)
         self.assertIn("X-Frame-Options: DENY", index_html)
+        self.assertIn("Strict-Transport-Security: max-age=31536000", index_html)
         self.assertNotIn("<script>", index_html)
 
         htaccess = files[".htaccess"].decode("utf-8")
         self.assertIn("RewriteRule ^status\\.json$ health.php [L]", htaccess)
-        self.assertIn("Strict-Transport-Security", htaccess)
+        self.assertIn('Header always set Strict-Transport-Security "max-age=31536000"', htaccess)
+        self.assertNotIn("expr=%{HTTPS}", htaccess)
 
         health_php = files["health.php"].decode("utf-8")
         self.assertIn("CURLOPT_SSL_VERIFYPEER => true", health_php)
         self.assertIn("CURLOPT_PROTOCOLS => CURLPROTO_HTTPS", health_php)
+        self.assertIn("Strict-Transport-Security: max-age=31536000", health_php)
         self.assertIn(PORTAL_SCHEMA, health_php)
 
         with tempfile.TemporaryDirectory() as tmp:
