@@ -1,0 +1,88 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-018",
+  "summary": "add reusable public status portal framework and contract",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-018/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "contracts/public-portal-targets.schema.json",
+    "docs/PUBLIC_STATUS_PORTAL.md",
+    "standard/public_portal_scaffold.py",
+    "standard/test_public_portal_scaffold.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c327d705c47060a68a91336411d3c6d2da9643fd",
+    "targetBranch": "main",
+    "outcome": "Publish the reusable wellmanifest.status/public-portal/v1 framework generalizing status.subactor.com: normative profile doc, JSON Schema for targets.json, zero-dependency generator/verifier with SSRF-safe GET-only probing and release_fingerprint, secret-free anonflow.interaction/v2 alert builder, and unit tests.",
+    "nonGoals": [
+      "Do not modify existing status.contract.json or status_check.py behavior.",
+      "Do not grant execution or approval authority from status records or Anonflow alerts.",
+      "Do not deploy or store real target inventories inside wellmanifest/status."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a standalone zero-dependency scaffold CLI/library under standard/ paired with a closed JSON Schema under contracts/ and normative spec under docs/, reusing the 5-file SHA-256 release_fingerprint model from status.subactor.com.",
+      "components": [
+        {
+          "name": "public-portal-contract-docs",
+          "paths": [
+            "contracts/public-portal-targets.schema.json",
+            "docs/PUBLIC_STATUS_PORTAL.md"
+          ]
+        },
+        {
+          "name": "public-portal-scaffold",
+          "paths": [
+            "standard/public_portal_scaffold.py",
+            "standard/test_public_portal_scaffold.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add wellmanifest.status/public-portal-targets/v1 JSON Schema and standard/public_portal_scaffold.py CLI."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest standard/test_public_portal_scaffold.py -v",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "All existing and new scaffold unit tests pass (SSRF checks, strict headers, release_fingerprint verification, php -l when installed, anonflow.interaction/v2 contract compatibility) and governance gate reports GOV-PASS."
+      }
+    ]
+  }
+}
