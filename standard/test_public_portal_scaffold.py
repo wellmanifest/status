@@ -11,6 +11,9 @@ from standard.public_portal_scaffold import (
     CONFIG_SCHEMA,
     PORTAL_SCHEMA,
     build_anonflow_incident_payload,
+    evaluate_status_portals_for_incidents,
+    main as scaffold_main,
+    probe_status_portal_health,
     render_portal_files,
     validate_config,
     write_portal,
@@ -141,6 +144,101 @@ class PublicPortalScaffoldTests(unittest.TestCase):
                 affected_domains=["example.org"],
                 report_sha256="0" * 64,
             )
+
+    def test_probe_status_portal_health_rejects_non_https(self) -> None:
+        for bad_url in ("http://status.example.org/health.php", "file:///etc/passwd"):
+            with self.assertRaises(ValueError, msg=bad_url):
+                probe_status_portal_health(bad_url)
+
+    def test_watch_health_all_ok_emits_no_alert(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        body = json.dumps(
+            {
+                "ok": True,
+                "status": "healthy",
+                "release_fingerprint": "a" * 64,
+                "summary": {"healthy": 2, "total": 2},
+                "services": [
+                    {"id": "web", "domain": "example.org", "status": 200, "ok": True, "error": None},
+                    {"id": "self", "domain": "status.example.org", "status": 200, "ok": True, "error": None},
+                ],
+            }
+        ).encode("utf-8")
+        res = evaluate_status_portals_for_incidents(
+            ["https://status.example.org/health.php"],
+            fetcher=lambda _url, _timeout: (200, body),
+        )
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["healthy_portals"], 1)
+        self.assertEqual(res["total_portals"], 1)
+        self.assertIsNone(res["anonflow_alert"])
+
+        buf = io.StringIO()
+        with mock.patch("standard.public_portal_scaffold._default_https_fetcher", return_value=(200, body)):
+            with redirect_stdout(buf):
+                rc = scaffold_main(["--watch-health", "https://status.example.org/health.php"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(buf.getvalue())["status"], "ok")
+
+    def test_watch_health_degraded_target_builds_secret_free_anonflow_alert(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        degraded_body = json.dumps(
+            {
+                "ok": False,
+                "status": "degraded",
+                "release_fingerprint": "b" * 64,
+                "summary": {"healthy": 1, "total": 2},
+                "services": [
+                    {"id": "web", "domain": "example.org", "status": 502, "ok": False, "error": "bad gateway"},
+                    {"id": "self", "domain": "status.example.org", "status": 200, "ok": True, "error": None},
+                ],
+            }
+        ).encode("utf-8")
+
+        def fake_fetch(url: str, _timeout: float) -> tuple[int, bytes]:
+            if "down.example.net" in url:
+                return 503, b'{"ok":false,"status":"degraded","summary":{"healthy":0,"total":1},"services":[]}'
+            return 200, degraded_body
+
+        res = evaluate_status_portals_for_incidents(
+            ["https://status.example.org/health.php", "https://status.down.example.net/health.php"],
+            fetcher=fake_fetch,
+        )
+        self.assertEqual(res["status"], "incident")
+        self.assertEqual(res["healthy_portals"], 0)
+        self.assertEqual(len(res["incidents"]), 2)
+        alert = res["anonflow_alert"]
+        self.assertIsNotNone(alert)
+        self.assertEqual(alert["purpose"], "tellmesh")
+        self.assertEqual(alert["context"]["source_ref"], "wellmanifest.status/public-portal/v1")
+        self.assertIn("example.org", alert["prompt"]["message"])
+        self.assertIn("status.down.example.net", alert["prompt"]["message"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            alert_path = Path(tmp) / "alert.json"
+            buf = io.StringIO()
+            with mock.patch("standard.public_portal_scaffold._default_https_fetcher", side_effect=fake_fetch):
+                with redirect_stdout(buf):
+                    rc = scaffold_main(
+                        [
+                            "--watch-health",
+                            "https://status.example.org/health.php",
+                            "https://status.down.example.net/health.php",
+                            "--alert-out",
+                            str(alert_path),
+                        ]
+                    )
+            self.assertEqual(rc, 2)
+            self.assertTrue(alert_path.is_file())
+            saved = json.loads(alert_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["purpose"], "tellmesh")
+            self.assertEqual(alert_path.stat().st_mode & 0o777, 0o600)
 
 
 if __name__ == "__main__":
